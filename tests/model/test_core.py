@@ -921,6 +921,22 @@ class TestSetUpdateCoords:
             pmodel.set_data("m", [3, 4])
             pmodel.set_data("m", [1, 2, 3])
 
+    def test_set_data_with_partly_unnamed_dim(self):
+        with pm.Model() as pmodel:
+            d = pm.Data("d", np.zeros((2, 3)), dims=("dim1", None))
+            pmodel.set_data("d", np.ones((2, 3)))
+            assert np.array_equal(d.get_value(), np.ones((2, 3)))
+            # Resizing only the unnamed dim is allowed: nothing tracks its length
+            pmodel.set_data("d", np.ones((2, 4)))
+            assert d.get_value().shape == (2, 4)
+            # Resizing the named dim still goes through the usual bookkeeping
+            pmodel.set_data("d", np.ones((3, 4)))
+            assert d.get_value().shape == (3, 4)
+            # Unnamed dim first
+            e = pm.Data("e", np.zeros((2, 3)), dims=(None, "dim2"))
+            pmodel.set_data("e", np.ones((2, 3)))
+            assert np.array_equal(e.get_value(), np.ones((2, 3)))
+
     def test_resize_from_set_dim(self):
         """Test the conscious re-sizing of dims created through add_coord() with coord value."""
         with pm.Model(coords={"mdim": ["A", "B"]}) as pmodel:
