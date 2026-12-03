@@ -141,3 +141,45 @@ def test_eager_import_heavy_dependencies():
         f"`import pymc` eagerly loaded heavy modules: {loaded}. "
         "These should be deferred to first use.\n" + "\n".join(lines[1:])
     )
+
+
+def test_import_does_not_configure_logging():
+    """`import pymc` must not install a logging handler or set a log level.
+
+    Libraries should leave logging configuration to the application
+    (https://github.com/pymc-devs/pymc/issues/7123). Import-time behavior is
+    checked in a subprocess because it is process-global: the test process
+    itself already imported pymc.
+    """
+    code = textwrap.dedent(
+        """\
+        import logging
+        {setup}
+        import pymc
+        log = logging.getLogger("pymc")
+        print(f"handlers={len(log.handlers)}")
+        print(f"level={log.level}")
+        print(f"root_handlers={len(logging.root.handlers)}")
+        """
+    )
+    cases = {
+        # No prior configuration: pymc must add nothing at all.
+        "no prior logging configuration": (
+            "",
+            ("handlers=0", "level=0", "root_handlers=0"),
+        ),
+        # Existing application configuration: pymc must leave it untouched.
+        "existing root handler and level": (
+            "logging.basicConfig(level=logging.WARNING)",
+            ("handlers=0", "level=0", "root_handlers=1"),
+        ),
+    }
+    for label, (setup, expected) in cases.items():
+        result = subprocess.run(
+            [sys.executable, "-c", code.replace("{setup}", setup)],
+            check=True,
+            capture_output=True,
+            text=True,
+        )
+        for line in expected:
+            assert line in result.stdout, f"{label}: expected {line!r} in:\n{result.stdout}"

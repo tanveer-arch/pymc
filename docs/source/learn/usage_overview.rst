@@ -64,6 +64,16 @@ The sample is returned as arrays inside a ``MultiTrace`` object, which is then p
 .. image:: ./images/forestplot.png
    :width: 1000px
 
+Logging
+=======
+
+PyMC does not configure logging when it is imported, so applications control
+their own logging setup. To see PyMC's informational sampling messages,
+configure logging in your application, for example with::
+
+    import logging
+    logging.basicConfig(level=logging.INFO)
+
 See also
 ========
 
